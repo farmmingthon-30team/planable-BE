@@ -31,6 +31,14 @@ public class ServiceEntity {
     @Column(name = "eff", nullable = false, precision = 3, scale = 2)
     private BigDecimal eff;
 
+    /** 엔진 이동 효과 배율(팀 가정값). 내부용. */
+    @Column(name = "mob", nullable = false, precision = 3, scale = 2)
+    private BigDecimal mob;
+
+    /** 6개월 최대 수량. 내부용. */
+    @Column(name = "cap", nullable = false)
+    private Short cap;
+
     protected ServiceEntity() {
     }
 
@@ -40,4 +48,6 @@ public class ServiceEntity {
     public String getKind() { return kind; }
     public String getScope() { return scope; }
     public BigDecimal getEff() { return eff; }
+    public BigDecimal getMob() { return mob; }
+    public Short getCap() { return cap; }
 }

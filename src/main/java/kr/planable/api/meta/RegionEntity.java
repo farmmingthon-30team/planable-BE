@@ -33,6 +33,10 @@ public class RegionEntity {
     @Column(name = "program_level", nullable = false)
     private boolean programLevel;
 
+    /** confirmed / review. 시군구 코드가 행정표준코드와 다를 수 있는 곳은 review. */
+    @Column(name = "code_status", nullable = false, length = 10)
+    private String codeStatus;
+
     protected RegionEntity() {
     }
 
@@ -42,6 +46,7 @@ public class RegionEntity {
         this.sigungu = sigungu;
         this.pilot = pilot;
         this.programLevel = programLevel;
+        this.codeStatus = "confirmed";
     }
 
     public String getSigunguCode() { return sigunguCode; }
@@ -51,4 +56,5 @@ public class RegionEntity {
     public BigDecimal getCentroidLng() { return centroidLng; }
     public boolean isPilot() { return pilot; }
     public boolean isProgramLevel() { return programLevel; }
+    public String getCodeStatus() { return codeStatus; }
 }
