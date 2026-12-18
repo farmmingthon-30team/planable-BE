@@ -1,6 +1,7 @@
 package kr.planable.api.plan;
 
 import kr.planable.api.budget.BudgetCalculator;
+import kr.planable.api.budget.MonthlyLimit;
 import kr.planable.api.common.ApiException;
 import kr.planable.api.common.ErrorCode;
 import kr.planable.api.meta.BenefitTierEntity;
@@ -66,7 +67,9 @@ public class PlanAdapter {
 
     // ---- 변환 결과 ----
 
-    public record ResolvedBenefit(int index, BenefitIn input, BenefitTypeEntity type, BenefitTierEntity tier, String engineKind) {
+    /** monthlyKrw: 계산에 쓰는 월 한도액(확장형·가족 조정 뒤, MonthlyLimit). 구간 원래 값은 tier().getMonthlyKrw(). */
+    public record ResolvedBenefit(int index, BenefitIn input, BenefitTypeEntity type, BenefitTierEntity tier, String engineKind,
+                                  long monthlyKrw) {
         boolean flexible() {
             return input.ratio() == null;
         }
@@ -124,7 +127,8 @@ public class PlanAdapter {
         Prepared withAllRatiosOpen() {
             List<ResolvedBenefit> open = benefits.stream()
                     .map(b -> new ResolvedBenefit(b.index(), new PlanDtos.BenefitIn(b.input().type(), b.input().tier(),
-                            b.input().planType(), b.input().incomeGrade(), null), b.type(), b.tier(), b.engineKind()))
+                            b.input().planType(), b.input().incomeGrade(), null, b.input().familyCaregiver()),
+                            b.type(), b.tier(), b.engineKind(), b.monthlyKrw()))
                     .toList();
             return new Prepared(age, regionCode, pilot, open, careRate, careMinutes, goals, weights, needs, services,
                     domainAxis, candidates, trimmed, excluded, axisPinned, fixed, unpriced, programs,
@@ -195,6 +199,8 @@ public class PlanAdapter {
         // ---- benefits ----
         List<ResolvedBenefit> benefits = new ArrayList<>();
         Set<String> seenTypes = new HashSet<>();
+        boolean dayActivityExtended = MonthlyLimit.dayActivityExtended(in.benefits().stream()
+                .map(b -> new String[]{b.type() == null ? "" : b.type().strip(), b.tierKey() == null ? "" : b.tierKey()}).toList());
         for (int i = 0; i < in.benefits().size(); i++) {
             BenefitIn b = in.benefits().get(i);
             String path = "benefits[" + i + "]";
@@ -212,12 +218,14 @@ public class PlanAdapter {
             if (tierKey == null) {
                 throw new ApiException(ErrorCode.INVALID_INPUT, ErrorCode.INVALID_INPUT.defaultMessage(), path + ".tier");
             }
+            MonthlyLimit.requireTier(type, tierKey, path + ".tier");
+            boolean family = MonthlyLimit.familyCaregiver(type, b.familyCaregiver(), path + ".family_caregiver");
             BenefitTierEntity tier = benefitTierRepository.findByBenefitCodeAndTierKeyAndValidYear(type, tierKey, validYear)
                     .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, ErrorCode.NOT_FOUND.defaultMessage(), path + ".tier"));
             if (b.ratio() != null && (!MetaService.ALLOWED_RATIOS.contains(b.ratio()) || b.ratio() > bt.getMaxRatio())) {
                 throw new ApiException(ErrorCode.RATIO_OUT_OF_RANGE, ErrorCode.RATIO_OUT_OF_RANGE.defaultMessage(), path + ".ratio");
             }
-            benefits.add(new ResolvedBenefit(i, b, bt, tier, engineKind));
+            benefits.add(new ResolvedBenefit(i, b, bt, tier, engineKind, MonthlyLimit.of(bt, tier, dayActivityExtended, family)));
         }
         BenefitTypeEntity activityType = benefitTypeRepository.findById(ACTIVITY_SUPPORT)
                 .orElseThrow(() -> new IllegalStateException("benefit_types 에 activity_support 가 없음"));
@@ -227,7 +235,7 @@ public class PlanAdapter {
         int careRate = activityType.getUnitPriceKrw();
         long careMinutes = benefits.stream()
                 .filter(b -> ACTIVITY_SUPPORT.equals(b.type().getBenefitCode()))
-                .mapToLong(b -> BudgetCalculator.totalCareMinutes(b.tier().getMonthlyKrw(), careRate))
+                .mapToLong(b -> BudgetCalculator.totalCareMinutes(b.monthlyKrw(), careRate))
                 .sum();
 
         // ---- needs → goals ----
@@ -358,7 +366,7 @@ public class PlanAdapter {
     /** flexibleRatio 는 ratio 가 null 인 바우처에 쓸 비율. */
     public Map<String, Object> solveRequest(Prepared p, int flexibleRatio) {
         List<EngineDtos.Voucher> vouchers = p.benefits().stream()
-                .map(b -> new EngineDtos.Voucher(b.engineKind(), b.tier().getMonthlyKrw(),
+                .map(b -> new EngineDtos.Voucher(b.engineKind(), Math.toIntExact(b.monthlyKrw()),
                         b.ratio(flexibleRatio) * 100)) // 퍼센트 → basis point
                 .toList();
         List<EngineDtos.Item> items = p.candidates().stream()

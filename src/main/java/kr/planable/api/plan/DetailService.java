@@ -231,17 +231,17 @@ public class DetailService {
             boolean atHome = home.getSigunguCode().equals(rs.getString("sigungu_code"));
             String scope = rs.getString("scope");
             int rank;
-            String where;
+            String place;
             Double km = null;
             if (atHome && "same_sigungu".equals(scope)) {
                 rank = 0;
-                where = "same_sigungu";
+                place = "same_sigungu";
             } else if (atHome) {
                 rank = 1;
-                where = "same_sido_wide";
+                place = "same_sido_wide";
             } else if ("same_sigungu".equals(scope)) {
                 rank = 2;
-                where = "same_sido";
+                place = "same_sido";
                 BigDecimal stored = rs.getBigDecimal("distance_km");
                 km = stored != null ? stored.doubleValue()
                         : distance(home.getCentroidLat(), home.getCentroidLng(), rs.getBigDecimal("centroid_lat"), rs.getBigDecimal("centroid_lng"));
@@ -257,7 +257,7 @@ public class DetailService {
                     countOnly ? null : rs.getString("title"), rs.getString("display_mode"),
                     rs.getObject("provider_count", Integer.class), status, priceText(status, amount, unit),
                     "confirmed".equals(status) || "estimated".equals(status) ? amount : null, unit,
-                    rs.getString("program_status"), where, rs.getString("sigungu"),
+                    rs.getString("program_status"), place, rs.getString("sigungu"),
                     km == null ? null : Math.round(km * 10) / 10.0,
                     countOnly ? null : details(rs.getString("details_json")),
                     new Source(rs.getString("source_title"), rs.getString("source_url")));

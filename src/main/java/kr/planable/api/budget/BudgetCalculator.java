@@ -19,6 +19,36 @@ public final class BudgetCalculator {
     private BudgetCalculator() {
     }
 
+    /**
+     * 활동지원 월 한도액 조정(고시 제2025-226호 제2장). 순서가 정해져 있다:
+     * ① 주간활동 확장형이면 제2호 가목의 확장형 금액으로 바꾸고(원문 값, 계산하지 않는다),
+     * ② 가족인 활동지원사가 제공하면 그 결과에서 제3호 다목의 감산율(DB 값)만큼 줄인다.
+     * 세 엔드포인트(/budget/preview · /plans/options · /simulate/ratios)가 모두 이 함수로 월 한도액을 정한다.
+     *
+     * @param basicKrw            구간 월 한도액(기본형, 차감 없음)
+     * @param extendedKrw         같은 구간의 확장형 월 한도액(없으면 null)
+     * @param dayActivityExtended 주간활동 확장형 이용자인가
+     * @param familyReductionPct  가족 감산율(%). 없으면 null
+     * @param familyCaregiver     가족인 활동지원사가 제공하는가
+     */
+    public static long monthlyLimitKrw(long basicKrw, Integer extendedKrw, boolean dayActivityExtended,
+                                       Integer familyReductionPct, boolean familyCaregiver) {
+        long limit = basicKrw;
+        if (dayActivityExtended) {
+            if (extendedKrw == null) {
+                throw new IllegalStateException("확장형 월 한도액이 없는 구간");
+            }
+            limit = extendedKrw;
+        }
+        if (familyCaregiver) {
+            if (familyReductionPct == null) {
+                throw new IllegalStateException("가족 감산율이 없다");
+            }
+            limit = roundDiv(limit * (PERCENT - familyReductionPct), PERCENT);
+        }
+        return limit;
+    }
+
     /** 원 단위 전환액. */
     public static long budgetKrw(long monthlyKrw, int ratio) {
         return roundDiv(monthlyKrw * ratio, PERCENT);

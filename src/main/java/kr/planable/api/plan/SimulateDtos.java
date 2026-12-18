@@ -48,6 +48,13 @@ public final class SimulateDtos {
             long expenseTotalKrw,
             long unfundedTotalKrw,
             long carryoverEndKrw,
+            /** 한 달에 쓸 수 있는 돈의 상한(월 한도액). 이월은 이 안에서만 된다. */
+            long carryoverCapKrw,
+            /** 상한을 넘어 넘어가지 못한 돈의 합. */
+            long expiredTotalKrw,
+            /** 고시 근거가 있는 규칙(이월 등). */
+            List<Note> rules,
+            /** 우리가 정한 가정. */
             List<Note> assumptions) {
     }
 
@@ -58,6 +65,7 @@ public final class SimulateDtos {
             long expenseKrw,
             long coveredKrw,
             long unfundedKrw,
-            long carryoverKrw) {
+            long carryoverKrw,
+            long expiredKrw) {
     }
 }

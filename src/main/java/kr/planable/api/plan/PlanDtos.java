@@ -42,7 +42,12 @@ public final class PlanDtos {
     }
 
     /** tier 대신 plan_type(주간활동 basic·extended)이나 income_grade(발달재활 da~ma)로 와도 같은 tier_key 로 찾는다. */
-    public record BenefitIn(@NotBlank String type, String tier, String planType, String incomeGrade, Integer ratio) {
+    /**
+     * familyCaregiver: 가족인 활동지원사가 제공하는가(활동지원에만). 월 한도액을 감산한다(고시 제2장 제3호 다목).
+     * 주간활동 확장형은 따로 적지 않는다: day_activity 의 tier(또는 plan_type)가 'extended' 면 확장형이다.
+     */
+    public record BenefitIn(@NotBlank String type, String tier, String planType, String incomeGrade, Integer ratio,
+                            Boolean familyCaregiver) {
 
         String tierKey() {
             if (tier != null && !tier.isBlank()) {

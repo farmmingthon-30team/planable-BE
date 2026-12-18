@@ -34,7 +34,8 @@ public class BudgetService {
     }
 
     /** 요청 한 줄을 DB 값으로 풀어 둔 것. */
-    private record Resolved(BenefitInput input, BenefitTypeEntity type, BenefitTierEntity tier) {
+    private record Resolved(BenefitInput input, BenefitTypeEntity type, BenefitTierEntity tier, long monthlyKrw,
+                            List<String> adjustments) {
     }
 
     private final BenefitTypeRepository benefitTypeRepository;
@@ -57,6 +58,8 @@ public class BudgetService {
 
         List<Resolved> resolved = new ArrayList<>();
         Set<String> seen = new HashSet<>();
+        boolean extended = MonthlyLimit.dayActivityExtended(req.benefits().stream()
+                .map(b -> new String[]{b.type().strip(), b.tier().strip()}).toList());
         for (int i = 0; i < req.benefits().size(); i++) {
             BenefitInput in = req.benefits().get(i);
             String path = "benefits[" + i + "]";
@@ -67,13 +70,16 @@ public class BudgetService {
             }
             BenefitTypeEntity bt = benefitTypeRepository.findById(type)
                     .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, ErrorCode.NOT_FOUND.defaultMessage(), path + ".type"));
+            MonthlyLimit.requireTier(type, in.tier().strip(), path + ".tier");
+            boolean family = MonthlyLimit.familyCaregiver(type, in.familyCaregiver(), path + ".family_caregiver");
             BenefitTierEntity tier = benefitTierRepository
                     .findByBenefitCodeAndTierKeyAndValidYear(type, in.tier().strip(), validYear)
                     .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, ErrorCode.NOT_FOUND.defaultMessage(), path + ".tier"));
             if (in.ratio() != null) {
                 checkAllowed(in.ratio(), path + ".ratio");
             }
-            resolved.add(new Resolved(in, bt, tier));
+            resolved.add(new Resolved(in, bt, tier, MonthlyLimit.of(bt, tier, extended, family),
+                    MonthlyLimit.adjustments(bt, extended, family)));
         }
         for (int i = 0; i < resolved.size(); i++) {
             Resolved r = resolved.get(i);
@@ -93,7 +99,7 @@ public class BudgetService {
             List<BenefitPart> parts = new ArrayList<>();
             for (Resolved r : resolved) {
                 int ratio = effectiveRatio(r, listRatio);
-                long monthly = r.tier().getMonthlyKrw();
+                long monthly = r.monthlyKrw();
                 Integer rate = r.type().getUnitPriceKrw();
                 long budget = BudgetCalculator.budgetKrw(monthly, ratio);
                 Long minutes = BudgetCalculator.careMinutesLost(monthly, ratio, rate);
@@ -106,13 +112,14 @@ public class BudgetService {
             rows.add(new Row(listRatio, budgetSum, minutesSum, List.copyOf(parts)));
         }
 
-        long monthlySum = resolved.stream().mapToLong(r -> r.tier().getMonthlyKrw()).sum();
+        long monthlySum = resolved.stream().mapToLong(Resolved::monthlyKrw).sum();
         List<Integer> rates = resolved.stream().map(r -> r.type().getUnitPriceKrw())
                 .filter(Objects::nonNull).distinct().toList();
         Integer hourlyRate = rates.size() == 1 ? rates.get(0) : null;
 
         List<BenefitInfo> infos = resolved.stream()
-                .map(r -> new BenefitInfo(r.type().getBenefitCode(), r.tier().getTierKey(), r.tier().getMonthlyKrw(),
+                .map(r -> new BenefitInfo(r.type().getBenefitCode(), r.tier().getTierKey(), r.monthlyKrw(),
+                        r.tier().getMonthlyKrw(), r.adjustments(),
                         r.type().getUnitPriceKrw(), r.type().getUnitPriceStatus(), r.tier().getStatus()))
                 .toList();
 
