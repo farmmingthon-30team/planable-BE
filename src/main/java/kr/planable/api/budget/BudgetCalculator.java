@@ -43,6 +43,20 @@ public final class BudgetCalculator {
         return roundDiv(monthlyKrw * MINUTES_PER_HOUR, hourlyRateKrw);
     }
 
+    /**
+     * 화면 문장에 넣을 시간 글. 1시간 미만이면 「45분」, 그 이상이면 시간으로 소수 첫째 자리까지(「5.5시간」, 「27시간」).
+     * 필드 값은 분 그대로 두고 문장에만 쓴다.
+     */
+    public static String durationText(long minutes) {
+        if (minutes < MINUTES_PER_HOUR) {
+            return String.format("%,d분", minutes);
+        }
+        long tenths = roundDiv(minutes * 10, MINUTES_PER_HOUR);
+        return tenths % 10 == 0
+                ? String.format("%,d시간", tenths / 10)
+                : String.format("%,d.%d시간", tenths / 10, tenths % 10);
+    }
+
     /** numerator ÷ denominator 를 정수로 반올림(0.5 는 올림). 유일한 반올림 함수. */
     public static long roundDiv(long numerator, long denominator) {
         return BigDecimal.valueOf(numerator)

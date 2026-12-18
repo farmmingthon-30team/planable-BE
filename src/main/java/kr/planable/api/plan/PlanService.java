@@ -180,8 +180,8 @@ public class PlanService {
         List<Blocked> blocked = blocked(p, Map.of());
         List<ApiWarning> warnings = new ArrayList<>();
         warnings.add(new ApiWarning("CARE_PROTECTED", String.format(
-                "%d%%로 옮기면 활동지원 돌봄이 %,d분 줄어 꼭 남겨야 할 시간보다 %,d분 모자라요. 지금 급여를 그대로 두는 안을 추천해요",
-                ratio, careMinutesLost(p, ratio), shortfallMinutes)));
+                "%d%%로 옮기면 활동지원 돌봄이 %s 줄어 꼭 남겨야 할 시간보다 %s 모자라요. 지금 급여를 그대로 두는 안을 추천해요",
+                ratio, BudgetCalculator.durationText(careMinutesLost(p, ratio)), BudgetCalculator.durationText(shortfallMinutes))));
         if (!p.pilot()) {
             warnings.add(notPilotWarning());
         }

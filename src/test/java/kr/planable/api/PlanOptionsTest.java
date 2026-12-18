@@ -377,7 +377,7 @@ class PlanOptionsTest {
                 .andExpect(jsonPath("$.data.options[0].kind").value("keep_current"))
                 .andExpect(jsonPath("$.data.options[0].recommended").value(true))
                 .andExpect(jsonPath("$.warnings[?(@.code == 'CARE_PROTECTED')].message",
-                        contains(containsString(String.format("%,d분 모자라요", shortfall)))));
+                        contains(containsString(BudgetCalculator.durationText(shortfall) + " 모자라요"))));
         verify(engine, times(0)).solve(any(), any());
     }
 

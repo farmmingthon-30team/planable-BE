@@ -139,8 +139,8 @@ class SimulateRatiosTest {
 
         call(body("", ""))
                 .andExpect(jsonPath("$.data.insight.code").value("SAME_FILL_MORE_LOSS"))
-                .andExpect(jsonPath("$.data.insight.text").value(String.format(
-                        "10%%에서 20%%로 더 옮겨도 채워지는 정도는 같고, 활동지원 시간만 %,d분 더 줄어요", more)));
+                .andExpect(jsonPath("$.data.insight.text").value(
+                        "10%에서 20%로 더 옮겨도 채워지는 정도는 같고, 활동지원 시간만 " + BudgetCalculator.durationText(more) + " 더 줄어요"));
     }
 
     @Test

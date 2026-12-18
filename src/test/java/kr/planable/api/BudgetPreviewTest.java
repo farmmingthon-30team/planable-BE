@@ -72,6 +72,15 @@ class BudgetPreviewTest {
     }
 
     @Test
+    void 문장용_시간_글은_1시간_미만만_분으로_쓴다() {
+        assertThat(BudgetCalculator.durationText(45)).isEqualTo("45분");
+        assertThat(BudgetCalculator.durationText(330)).isEqualTo("5.5시간");
+        assertThat(BudgetCalculator.durationText(1620)).isEqualTo("27시간");
+        assertThat(BudgetCalculator.durationText(619)).isEqualTo("10.3시간");
+        assertThat(BudgetCalculator.durationText(1140)).isEqualTo("19시간");
+    }
+
+    @Test
     void 활동지원_10퍼센트와_주간활동_20퍼센트를_함께_보내면_각각_계산해_합산한다() throws Exception {
         short year = Short.parseShort(dataVersion.substring(0, 4));
         BenefitTierEntity day = tierRepository.findByBenefitCodeAndTierKeyAndValidYear("day_activity", "basic", year).orElseThrow();

@@ -1,5 +1,6 @@
 package kr.planable.api.plan;
 
+import kr.planable.api.budget.BudgetCalculator;
 import kr.planable.api.common.ApiException;
 import kr.planable.api.common.ApiWarning;
 import kr.planable.api.common.ErrorCode;
@@ -101,7 +102,7 @@ public class SimulateService {
         long shortage = PlanService.careShortage(p, r);
         boolean isCurrent = current != null && current == r;
         if (shortage > 0) {
-            String reason = String.format("꼭 남겨야 할 돌봄 시간보다 %,d분 모자라요", shortage);
+            String reason = "꼭 남겨야 할 돌봄 시간보다 " + BudgetCalculator.durationText(shortage) + " 모자라요";
             return new Calc(new Row(r, budget, lost, null, false, shortage, reason, false, isCurrent, true), null, Set.of());
         }
         if (KEEP_CURRENT.equals(kind)) {
@@ -164,8 +165,8 @@ public class SimulateService {
     private static Note insight(Prepared p, List<Calc> calcs) {
         Calc limit = calcs.stream().filter(c -> c.row().isApplicationRatio() && !c.row().feasible()).findFirst().orElse(null);
         if (limit != null) {
-            return new Note("CARE_LIMIT", String.format("%d%%부터는 꼭 남겨야 할 돌봄 시간이 %,d분 모자라요",
-                    limit.row().ratio(), limit.row().shortageMinutes()));
+            return new Note("CARE_LIMIT", String.format("%d%%부터는 꼭 남겨야 할 돌봄 시간이 %s 모자라요",
+                    limit.row().ratio(), BudgetCalculator.durationText(limit.row().shortageMinutes())));
         }
         List<Calc> filled = calcs.stream()
                 .filter(c -> c.row().isApplicationRatio() && c.row().feasible() && c.row().fillRate() != null).toList();
@@ -177,8 +178,8 @@ public class SimulateService {
         if (hi.row().fillRate() <= lo.row().fillRate() + EPS) {
             long more = hi.row().careMinutesLost() - lo.row().careMinutesLost();
             String text = more > 0
-                    ? String.format("%d%%에서 %d%%로 더 옮겨도 채워지는 정도는 같고, 활동지원 시간만 %,d분 더 줄어요",
-                    lo.row().ratio(), hi.row().ratio(), more)
+                    ? String.format("%d%%에서 %d%%로 더 옮겨도 채워지는 정도는 같고, 활동지원 시간만 %s 더 줄어요",
+                    lo.row().ratio(), hi.row().ratio(), BudgetCalculator.durationText(more))
                     : String.format("%d%%에서 %d%%로 더 옮겨도 채워지는 정도는 같아요", lo.row().ratio(), hi.row().ratio());
             return new Note("SAME_FILL_MORE_LOSS", text);
         }
