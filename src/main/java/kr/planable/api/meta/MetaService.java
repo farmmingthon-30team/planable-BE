@@ -28,7 +28,7 @@ public class MetaService {
 
     static final String ACTIVITY_SUPPORT = "activity_support";
     static final String DEFAULT_TIER_KEY = "default";
-    static final List<Integer> ALLOWED_RATIOS = List.of(10, 15, 20);
+    public static final List<Integer> ALLOWED_RATIOS = List.of(10, 15, 20);
     static final String RATIO_CHANGE_NOTE = "옮길 비율은 1년에 한 번만 바꿀 수 있어요";
 
     /** DB에 표가 없는 선택지. */
