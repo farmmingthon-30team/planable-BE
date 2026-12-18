@@ -101,21 +101,16 @@ public class PlanService {
         // 지금 급여부터 필수 돌봄에 못 미치면(care_gap) 엔진이 잡으므로 이 검사를 건너뛴다.
         List<Integer> tries = asked;
         if (p.minimumCare() > 0 && p.minimumCare() <= p.careMinutes()) {
-            long slack = p.careMinutes() - p.minimumCare();
-            tries = asked.stream().filter(r -> careMinutesLost(p, r) <= slack).toList();
+            tries = asked.stream().filter(r -> careShortage(p, r) == 0).toList();
             if (tries.isEmpty()) {
                 int smallest = asked.get(0);
-                return careProtected(p, smallest, careMinutesLost(p, smallest) - slack);
+                return careProtected(p, smallest, careShortage(p, smallest));
             }
         }
-        long deadline = System.nanoTime() + timeout.toNanos();
+        long deadline = deadline();
         Attempt best = null;
         for (int ratio : tries) {
-            long left = deadline - System.nanoTime();
-            if (left <= 0) {
-                throw new ApiException(ErrorCode.ENGINE_TIMEOUT);
-            }
-            Map<String, Object> res = engine.solve(adapter.solveRequest(p, ratio), Duration.ofNanos(left));
+            Map<String, Object> res = solveWithin(p, ratio, deadline);
             Attempt a = evaluate(p, ratio, res);
             if (best == null || a.covered() > best.covered()) {
                 best = a; // 동점이면 먼저(작은 비율) 것을 둔다.
@@ -128,6 +123,43 @@ public class PlanService {
             throw new ApiException(ErrorCode.ENGINE_TIMEOUT);
         }
         return build(p, best);
+    }
+
+    /** 엔진 호출 전체 제한 시간(app.engine.timeout)의 끝 시각. 여러 번 불러도 합쳐서 이 안이어야 한다. */
+    long deadline() {
+        return System.nanoTime() + timeout.toNanos();
+    }
+
+    /** 남은 시간 안에서 엔진을 한 번 부른다. 시간이 다 됐으면 ENGINE_TIMEOUT. */
+    Map<String, Object> solveWithin(Prepared p, int ratio, long deadline) {
+        long left = deadline - System.nanoTime();
+        if (left <= 0) {
+            throw new ApiException(ErrorCode.ENGINE_TIMEOUT);
+        }
+        Map<String, Object> res = engine.solve(adapter.solveRequest(p, ratio), Duration.ofNanos(left));
+        if (System.nanoTime() > deadline) {
+            throw new ApiException(ErrorCode.ENGINE_TIMEOUT);
+        }
+        return res;
+    }
+
+    /** 전환액 합계(원). 바우처마다 BudgetCalculator 로 계산한다. */
+    static long budgetKrw(Prepared p, int flexibleRatio) {
+        return p.benefits().stream()
+                .mapToLong(b -> BudgetCalculator.budgetKrw(b.tier().getMonthlyKrw(), b.ratio(flexibleRatio)))
+                .sum();
+    }
+
+    /**
+     * 필수 돌봄(constraints.min_care_minutes)보다 모자라는 분. 활동지원 전환분을 분으로 바꾼 값이
+     * (총 돌봄 − 필수 돌봄)을 넘는 만큼이다. 필수 돌봄이 없으면 0.
+     */
+    static long careShortage(Prepared p, int flexibleRatio) {
+        if (p.minimumCare() <= 0) {
+            return 0L;
+        }
+        long slack = p.careMinutes() - p.minimumCare();
+        return Math.max(0L, careMinutesLost(p, flexibleRatio) - slack);
     }
 
     private Attempt evaluate(Prepared p, int ratio, Map<String, Object> res) {
@@ -160,7 +192,7 @@ public class PlanService {
                 List.of(noTransfer(p, true, blocked)), uncovered, otherPrograms(p)), warnings);
     }
 
-    private static List<Blocked> blocked(Prepared p, Map<String, String> gates) {
+    static List<Blocked> blocked(Prepared p, Map<String, String> gates) {
         List<Blocked> blocked = new ArrayList<>();
         gates.forEach((k, v) -> {
             if (!"allow".equals(v)) {
@@ -173,7 +205,7 @@ public class PlanService {
         return blocked;
     }
 
-    private static ApiWarning notPilotWarning() {
+    static ApiWarning notPilotWarning() {
         return new ApiWarning("NOT_PILOT_REGION",
                 "이 지역은 개인예산제 시범지역이 아니에요. 모의계산이며 실제 신청·승인·선정과는 관계없어요");
     }
@@ -189,9 +221,7 @@ public class PlanService {
         Map<String, String> gates = stringMap(res.get("item_gates"));
         List<Blocked> blocked = blocked(p, gates);
 
-        long budget = p.benefits().stream()
-                .mapToLong(b -> BudgetCalculator.budgetKrw(b.tier().getMonthlyKrw(), b.ratio(a.ratio())))
-                .sum();
+        long budget = budgetKrw(p, a.ratio());
         long careLost = careMinutesLost(p, a.ratio());
 
         List<OptionOut> options = new ArrayList<>();
@@ -283,7 +313,7 @@ public class PlanService {
      * 여전히 지출액 기준이라, 엔진은 비싼 안을 실제보다 덜 불리하게 본다. engine.py 를 고칠 수 없어
      * 표시 값만 바로잡은 것이고 최적화는 고치지 않았다.
      */
-    private static long careMinutesLost(Prepared p, int flexibleRatio) {
+    static long careMinutesLost(Prepared p, int flexibleRatio) {
         return p.benefits().stream()
                 .filter(b -> PlanAdapter.ACTIVITY_SUPPORT.equals(b.type().getBenefitCode()))
                 .mapToLong(b -> {
@@ -317,7 +347,7 @@ public class PlanService {
     }
 
     /** 전환하지 않는 안(0%). 엔진 '현재 유지(비교용)'와 같은 빈 조합이다. ratio 는 null(신청하는 전환율이 아니다). */
-    private static OptionOut noTransfer(Prepared p, boolean recommended, List<Blocked> blocked) {
+    static OptionOut noTransfer(Prepared p, boolean recommended, List<Blocked> blocked) {
         List<String> all = p.needs().stream().map(NeedIn::id).toList();
         return new OptionOut("opt_keep_current", "keep_current", KEEP_CURRENT_LABEL, recommended, "draft",
                 null, 0, 0, 0, 0, 0L, new Coverage(0, all.size()), 0.0, List.of(), all,
@@ -325,7 +355,7 @@ public class PlanService {
                 new HardFilter(true, blocked), false, List.of());
     }
 
-    private OptionOut option(Prepared p, Integer ratio, long budget, long careLost, String kind, String engineLabel,
+    OptionOut option(Prepared p, Integer ratio, long budget, long careLost, String kind, String engineLabel,
                              Map<String, Object> plan, List<Blocked> blocked) {
         List<OptionItem> items = new ArrayList<>();
         List<String> programNames = new ArrayList<>();
@@ -385,7 +415,7 @@ public class PlanService {
     }
 
     /** 품목이 정해진 욕구는 그 품목이 들었을 때, 품목 없이 영역만 있으면 그 영역 품목이 하나라도 들었을 때 채운 것으로 본다. */
-    private static Set<String> coveredNeeds(Prepared p, Set<String> keys) {
+    static Set<String> coveredNeeds(Prepared p, Set<String> keys) {
         Set<String> out = new LinkedHashSet<>();
         for (NeedIn n : p.needs()) {
             if (matchingService(p, n, keys) != null) {
@@ -434,12 +464,12 @@ public class PlanService {
     // ---- 엔진 JSON 읽기 ----
 
     @SuppressWarnings("unchecked")
-    private static Map<String, Map<String, Object>> plans(Map<String, Object> res) {
+    static Map<String, Map<String, Object>> plans(Map<String, Object> res) {
         Object v = res.get("plans");
         return v instanceof Map<?, ?> m ? (Map<String, Map<String, Object>>) m : new LinkedHashMap<>();
     }
 
-    private static Set<String> itemKeys(Map<String, Object> plan) {
+    static Set<String> itemKeys(Map<String, Object> plan) {
         Set<String> out = new LinkedHashSet<>();
         for (Map<String, Object> it : list(plan.get("items"))) {
             out.add(String.valueOf(it.get("id")));
@@ -457,7 +487,7 @@ public class PlanService {
         return v instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
     }
 
-    private static Map<String, String> stringMap(Object v) {
+    static Map<String, String> stringMap(Object v) {
         Map<String, String> out = new LinkedHashMap<>();
         mapOf(v).forEach((k, val) -> out.put(k, String.valueOf(val)));
         return out;

@@ -119,6 +119,17 @@ public class PlanAdapter {
             return benefits.stream().anyMatch(ResolvedBenefit::flexible);
         }
 
+        /** 모든 바우처의 ratio 를 비운(엔진에 넘길 비율을 밖에서 정하는) 사본. /simulate/ratios 가 비율마다 다시 계산할 때 쓴다. */
+        Prepared withAllRatiosOpen() {
+            List<ResolvedBenefit> open = benefits.stream()
+                    .map(b -> new ResolvedBenefit(b.index(), new PlanDtos.BenefitIn(b.input().type(), b.input().tier(),
+                            b.input().planType(), b.input().incomeGrade(), null), b.type(), b.tier(), b.engineKind()))
+                    .toList();
+            return new Prepared(age, regionCode, pilot, open, careRate, careMinutes, goals, weights, needs, services,
+                    domainAxis, candidates, trimmed, excluded, axisPinned, fixed, unpriced, programs,
+                    minimumCare, travelLimit, maxOutOfPocket, maximumWaitDays);
+        }
+
         Candidate candidate(String serviceCode) {
             return candidates.stream().filter(c -> c.service().getServiceCode().equals(serviceCode)).findFirst().orElse(null);
         }
