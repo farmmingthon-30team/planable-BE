@@ -12,6 +12,7 @@ import kr.planable.api.meta.MetaResponses.ServiceItem;
 import kr.planable.api.meta.MetaResponses.ServicesResponse;
 import kr.planable.api.meta.MetaResponses.TierItem;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -92,13 +93,16 @@ public class MetaService {
     private final BenefitTypeRepository benefitTypeRepository;
     private final BenefitTierRepository benefitTierRepository;
     private final short validYear;
+    private final NamedParameterJdbcTemplate jdbc;
 
     public MetaService(DomainRepository domainRepository,
                        ServiceRepository serviceRepository,
                        RegionRepository regionRepository,
                        BenefitTypeRepository benefitTypeRepository,
                        BenefitTierRepository benefitTierRepository,
+                       NamedParameterJdbcTemplate jdbc,
                        @Value("${app.data-version}") String dataVersion) {
+        this.jdbc = jdbc;
         this.domainRepository = domainRepository;
         this.serviceRepository = serviceRepository;
         this.regionRepository = regionRepository;
@@ -137,11 +141,16 @@ public class MetaService {
     public BenefitTiersResponse benefitTiers() {
         List<BenefitTierEntity> allTiers = benefitTierRepository.findByValidYearOrderByTierIdAsc(validYear);
 
-        Integer defaultBudget = allTiers.stream()
+        // 42만 원: 월 급여액이 아니라 20%를 옮겼을 때 1인 월평균 개인예산액으로 알려진 예시 값(근거는 언론 보도뿐).
+        // 필드는 남기되 예시라고 표시하고, 안내 글(DB)은 「구간을 확인해 주세요」로 시작한다. 계산에는 쓰지 않는다.
+        BenefitTierEntity example = allTiers.stream()
                 .filter(t -> ACTIVITY_SUPPORT.equals(t.getBenefitCode()) && DEFAULT_TIER_KEY.equals(t.getTierKey()))
-                .map(BenefitTierEntity::getMonthlyKrw)
                 .findFirst()
                 .orElse(null);
+        Integer defaultBudget = example == null ? null : example.getMonthlyKrw();
+        String exampleSource = example == null || example.getSourceId() == null ? null
+                : jdbc.query("SELECT title FROM sources WHERE source_id = :id", Map.of("id", example.getSourceId()),
+                        rs -> rs.next() ? rs.getString(1) : null);
 
         Map<String, List<BenefitTierEntity>> byBenefit = allTiers.stream()
                 .filter(t -> !isActivityDefault(t))
@@ -158,8 +167,9 @@ public class MetaService {
                     }
                     List<TierItem> tierItems = tiers.stream()
                             .map(t -> new TierItem(t.getTierKey(),
-                                    t.getHours() == null ? null : t.getHours().intValue(),
-                                    t.getMonthlyKrw(), t.getStatus(), t.getCopayNote()))
+                                    t.getHours() == null ? null : t.getHours().intValue(), t.getHoursStatus(),
+                                    t.getMonthlyKrw(), t.getMonthlyKrwExtended(), t.getStatus(), t.getCopayNote(),
+                                    t.getScoreRange()))
                             .toList();
                     return new BenefitItem(b.getBenefitCode(), b.getLabel(), b.getUnitName(), b.getUnitPriceKrw(),
                             b.getUnitPriceStatus(), b.getUnitPriceNote(),
@@ -167,7 +177,8 @@ public class MetaService {
                 })
                 .toList();
 
-        return new BenefitTiersResponse(benefits, defaultBudget, RATIO_CHANGE_NOTE);
+        return new BenefitTiersResponse(benefits, defaultBudget, example != null,
+                example == null ? null : example.getCopayNote(), exampleSource, RATIO_CHANGE_NOTE);
     }
 
     public ServicesResponse services() {

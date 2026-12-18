@@ -84,7 +84,7 @@ public class SimulateService {
         if (!p.pilot()) {
             warnings.add(PlanService.notPilotWarning());
         }
-        return new Result(new SimulateResponse(kind, rows, insight(p, calcs), sixMonths(forSix)), warnings);
+        return new Result(new SimulateResponse(kind, rows, insight(p, calcs), sixMonths(p, forSix)), warnings);
     }
 
     // ---- 비율 한 줄 ----
@@ -206,36 +206,61 @@ public class SimulateService {
     // ---- 6개월 전개 (엔진 밖 산수) ----
 
     /**
-     * available[t] = monthly[t] + carryover[t-1], covered[t] = min(expense[t], available[t]),
-     * carryover[t] = available[t] - covered[t]. 미래 급여를 앞당겨 쓰지 않는다. 한 번 사는 물품은 첫 달에만 든다.
+     * 6개월 전개. 이월은 고시 제2025-226호 제2장 제3호 바목이 근거다: 안 쓴 월 한도액은 「본인의 월 한도액 범위 내에서」
+     * 다음 달로 넘겨 쓸 수 있다. 그래서 한 달에 쓸 수 있는 돈(그달 전환액 + 이월)은 월 한도액을 넘지 않는다.
+     * 월 한도액은 활동지원의 조정된 월 한도액(확장형·가족 조정 뒤)이고, 활동지원이 없으면 바우처 월 한도액의 합이다.
+     * 당겨쓰기(다음 달에서 일부 당겨 사용)는 세부기준이 고시에 없어 넣지 않는다. 미래 급여를 앞당겨 쓰지 않는다.
      */
-    static SixMonths sixMonths(Calc c) {
+    static SixMonths sixMonths(Prepared p, Calc c) {
         if (c == null) {
             return null;
         }
         long monthly = c.option() == null ? 0 : c.option().monthlyCostKrw();
         long oneTime = c.option() == null ? 0 : c.option().oneTimeCostKrw();
-        long transfer = c.row().budgetKrw();
-        List<Month> months = new ArrayList<>();
-        long carry = 0;
-        long transferTotal = 0, expenseTotal = 0, unfundedTotal = 0;
-        for (int t = 1; t <= PlanAdapter.CAP_MONTHS; t++) {
-            long expense = monthly + (t == 1 ? oneTime : 0);
-            long available = transfer + carry;
-            long covered = Math.min(expense, available);
-            long unfunded = expense - covered;
-            carry = available - covered;
-            months.add(new Month(t, transfer, available, expense, covered, unfunded, carry));
-            transferTotal += transfer;
-            expenseTotal += expense;
-            unfundedTotal += unfunded;
-        }
+        long cap = carryoverCapKrw(p);
+        List<Month> months = months(c.row().budgetKrw(), monthly, oneTime, cap);
+        long transferTotal = months.stream().mapToLong(Month::transferKrw).sum();
+        long expenseTotal = months.stream().mapToLong(Month::expenseKrw).sum();
+        long unfundedTotal = months.stream().mapToLong(Month::unfundedKrw).sum();
+        long expiredTotal = months.stream().mapToLong(Month::expiredKrw).sum();
+        long carryEnd = months.isEmpty() ? 0 : months.get(months.size() - 1).carryoverKrw();
+        List<Note> rules = List.of(
+                new Note("CARRYOVER_WITHIN_LIMIT", "안 쓴 돈은 월 한도액 안에서 다음 달로 넘겨 쓸 수 있어요(고시 제2025-226호 제2장 제3호 바목)"),
+                new Note("NO_ADVANCE_USE", "다음 달 돈을 미리 당겨 쓰는 것은 계산에 넣지 않았어요. 그 세부기준은 고시에 없어요"));
         List<Note> assumptions = List.of(
                 new Note("SAME_MONTHLY_TRANSFER", "매달 같은 금액을 옮긴다고 두고 계산했어요"),
                 new Note("ONE_TIME_FIRST_MONTH", "한 번 사는 물품은 첫 달에만 돈이 들어요"),
-                new Note("CARRYOVER_ONLY", "안 쓴 돈은 다음 달로 넘어가요. 다음 달 돈을 미리 당겨 쓰지는 않아요"),
                 new Note("PROJECTION_ONLY", "한 달 계산을 그대로 늘어놓은 표예요. 여섯 달을 한꺼번에 맞춘 계획이 아니에요"));
-        return new SixMonths(c.row().ratio(), months, transferTotal, expenseTotal, unfundedTotal, carry, assumptions);
+        return new SixMonths(c.row().ratio(), months, transferTotal, expenseTotal, unfundedTotal, carryEnd,
+                cap, expiredTotal, rules, assumptions);
+    }
+
+    /** 이월 상한. 활동지원의 조정된 월 한도액, 활동지원이 없으면 바우처 월 한도액의 합. */
+    static long carryoverCapKrw(Prepared p) {
+        long activity = p.benefits().stream()
+                .filter(b -> PlanAdapter.ACTIVITY_SUPPORT.equals(b.type().getBenefitCode()))
+                .mapToLong(PlanAdapter.ResolvedBenefit::monthlyKrw).sum();
+        return activity > 0 ? activity : p.benefits().stream().mapToLong(PlanAdapter.ResolvedBenefit::monthlyKrw).sum();
+    }
+
+    /**
+     * available[t] = min(transfer + carryover[t-1], cap), expired[t] = 넘친 만큼,
+     * covered[t] = min(expense[t], available[t]), carryover[t] = available[t] - covered[t].
+     */
+    static List<Month> months(long transfer, long monthlyExpense, long oneTime, long cap) {
+        List<Month> months = new ArrayList<>();
+        long carry = 0;
+        for (int t = 1; t <= PlanAdapter.CAP_MONTHS; t++) {
+            long expense = monthlyExpense + (t == 1 ? oneTime : 0);
+            long offered = transfer + carry;
+            long available = Math.min(offered, cap);
+            long expired = offered - available;
+            long covered = Math.min(expense, available);
+            long unfunded = expense - covered;
+            carry = available - covered;
+            months.add(new Month(t, transfer, available, expense, covered, unfunded, carry, expired));
+        }
+        return months;
     }
 
     // ---- 입력 ----

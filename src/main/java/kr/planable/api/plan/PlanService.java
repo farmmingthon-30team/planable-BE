@@ -154,7 +154,7 @@ public class PlanService {
     /** 전환액 합계(원). 바우처마다 BudgetCalculator 로 계산한다. */
     static long budgetKrw(Prepared p, int flexibleRatio) {
         return p.benefits().stream()
-                .mapToLong(b -> BudgetCalculator.budgetKrw(b.tier().getMonthlyKrw(), b.ratio(flexibleRatio)))
+                .mapToLong(b -> BudgetCalculator.budgetKrw(b.monthlyKrw(), b.ratio(flexibleRatio)))
                 .sum();
     }
 
@@ -325,7 +325,7 @@ public class PlanService {
         return p.benefits().stream()
                 .filter(b -> PlanAdapter.ACTIVITY_SUPPORT.equals(b.type().getBenefitCode()))
                 .mapToLong(b -> {
-                    Long m = BudgetCalculator.careMinutesLost(b.tier().getMonthlyKrw(), b.ratio(flexibleRatio), p.careRate());
+                    Long m = BudgetCalculator.careMinutesLost(b.monthlyKrw(), b.ratio(flexibleRatio), p.careRate());
                     return m == null ? 0L : m;
                 })
                 .sum();

@@ -36,6 +36,10 @@ public class BenefitTypeEntity {
     @Column(name = "source_id", length = 40)
     private String sourceId;
 
+    /** 가족인 활동지원사가 제공할 때 월 한도액 감산율(%). 고시 제2장 제3호 다목. */
+    @Column(name = "family_reduction_pct")
+    private Byte familyReductionPct;
+
     protected BenefitTypeEntity() {
     }
 
@@ -47,4 +51,5 @@ public class BenefitTypeEntity {
     public String getUnitPriceStatus() { return unitPriceStatus; }
     public String getUnitPriceNote() { return unitPriceNote; }
     public String getSourceId() { return sourceId; }
+    public Byte getFamilyReductionPct() { return familyReductionPct; }
 }

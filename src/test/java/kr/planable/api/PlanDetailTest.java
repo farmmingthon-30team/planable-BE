@@ -54,6 +54,11 @@ class PlanDetailTest {
     static final String COUNSEL_JOB = """
             {"id":"n1","domain":"mental_health","item":"counseling","label":"마음 상담","confirmed":true},
             {"id":"n2","domain":"work","item":"job_training","label":"직업훈련","confirmed":true}""";
+    /** 주거용품은 한 번 사는 물품(services.kind='purchase'). */
+    static final String HOUSING_JOB = """
+            {"id":"h1","domain":"housing","item":"housing_goods","label":"주거용품","confirmed":true},
+            {"id":"n2","domain":"work","item":"job_training","label":"직업훈련","confirmed":true}""";
+    /** 생활용품은 V7 에서 매달 드는 비용으로 고쳤다(단가 단위 '월'). 매장이라 자원 자료는 없다. */
     static final String GOODS_JOB = """
             {"id":"g1","domain":"daily_living","item":"daily_goods","label":"생활용품","confirmed":true},
             {"id":"n2","domain":"work","item":"job_training","label":"직업훈련","confirmed":true}""";
@@ -106,7 +111,7 @@ class PlanDetailTest {
             JsonNode res = it.path("resources");
             assertThat(res.size()).isLessThanOrEqualTo(perItem);              // 품목당 자원 수 제한
             assertThat(it.path("more_resources").asInt()).isGreaterThan(0);
-            assertThat(res.get(0).path("where").asText()).isEqualTo("same_sigungu");
+            assertThat(res.get(0).path("scope").asText()).isEqualTo("same_sigungu");
             assertThat(res.get(0).path("sigungu").asText()).isEqualTo("청주시");
             for (JsonNode r : res) {
                 assertThat(r.path("price_text").asText()).isNotBlank();
@@ -118,8 +123,8 @@ class PlanDetailTest {
 
     @Test
     void 금액_합이_plans_options_의_같은_안과_같다() throws Exception {
-        fakeEngine(Set.of("daily_goods", "job_training"));
-        String in = input("충북", "청주시", GOODS_JOB);
+        fakeEngine(Set.of("housing_goods", "job_training"));
+        String in = input("충북", "청주시", HOUSING_JOB);
         JsonNode opt = JSON.readTree(mockMvc.perform(post("/api/plans/options").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"input\":" + in + "}")).andReturn().getResponse().getContentAsString()).path("data").path("options").get(0);
         JsonNode d = json(detail(in, "balanced").andExpect(status().isOk())).path("data");
@@ -134,7 +139,8 @@ class PlanDetailTest {
         }
         assertThat(monthly).isEqualTo(d.path("monthly_cost_krw").asLong());
         assertThat(once).isEqualTo(d.path("one_time_cost_krw").asLong());
-        assertThat(once).isGreaterThan(0);                                     // 생활용품은 한 번 사는 물품
+        assertThat(once).isGreaterThan(0);                                     // 주거용품은 한 번 사는 물품
+        assertThat(monthly).isGreaterThan(0);                                  // 직업훈련은 매달
     }
 
     @Test
@@ -146,8 +152,9 @@ class PlanDetailTest {
                 .andExpect(jsonPath("$.data.items[0].not_found").value(true))
                 .andExpect(jsonPath("$.data.items[0].resources", hasSize(0)))
                 .andExpect(jsonPath("$.data.items[0].more_resources").value(0))
-                .andExpect(jsonPath("$.data.items[0].monthly_krw").value(0))
-                .andExpect(jsonPath("$.data.items[0].frequency").value("한 번"));
+                .andExpect(jsonPath("$.data.items[0].one_time_krw").value(0))   // V7: 매달 드는 비용
+                .andExpect(jsonPath("$.data.items[0].monthly_krw").value(greaterThan(0)))
+                .andExpect(jsonPath("$.data.items[0].frequency").value("매달"));
     }
 
     @Test
@@ -160,7 +167,7 @@ class PlanDetailTest {
         List<Double> nearby = new ArrayList<>();
         int lastRank = -1;
         for (JsonNode r : counsel) {
-            int rank = switch (r.path("where").asText()) {
+            int rank = switch (r.path("scope").asText()) {
                 case "same_sigungu" -> 0;
                 case "same_sido_wide" -> 1;
                 default -> 2;

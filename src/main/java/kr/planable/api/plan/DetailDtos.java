@@ -64,7 +64,7 @@ public final class DetailDtos {
             String priceUnit,
             String programStatus,
             /** same_sigungu(사는 시군구) · same_sido_wide(시도 전체를 맡는 곳) · same_sido(같은 시도 다른 시군구). */
-            String where,
+            String scope,
             String sigungu,
             /** 사는 시군구 가운데 점에서 자원이 있는 시군구 가운데 점까지 직선거리. 사는 곳·시도 전체면 null. */
             Double distanceKm,
