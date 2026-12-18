@@ -133,6 +133,30 @@ class SimulateRatiosTest {
     }
 
     @Test
+    void 비율이_null_이고_어느_비율도_필수_돌봄을_못_지켜도_200_이고_0_행이_추천이다() throws Exception {
+        long minCare = BudgetCalculator.totalCareMinutes(4665000, 17270) - 1000;
+        String in = body("\"min_care_minutes\":" + minCare, ",\"option_kind\":\"balanced\",\"ratios\":[0,10,15,20]")
+                .replace("\"tier\":8,\"ratio\":10", "\"tier\":8,\"ratio\":null");
+        call(in)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.rows[?(@.is_application_ratio == true)].feasible", everyItem(is(false))))
+                .andExpect(jsonPath("$.data.rows[0].ratio").value(0))
+                .andExpect(jsonPath("$.data.rows[0].recommended").value(true))
+                .andExpect(jsonPath("$.data.rows[*].current", everyItem(is(false))));
+        verify(engine, times(0)).solve(any(), any());
+    }
+
+    @Test
+    void 비율이_null_이어도_계산한다() throws Exception {
+        given(engine.solve(any(), any())).willAnswer(inv -> fake(inv.getArgument(0), NEED_ITEMS, c -> true));
+        call(body("", "").replace("\"tier\":8,\"ratio\":10", "\"tier\":8,\"ratio\":null"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.rows", hasSize(4)))
+                .andExpect(jsonPath("$.data.rows[*].current", everyItem(is(false))));
+    }
+
+    @Test
     void 비율을_올려도_채움이_같으면_SAME_FILL_MORE_LOSS() throws Exception {
         given(engine.solve(any(), any())).willAnswer(inv -> fake(inv.getArgument(0), NEED_ITEMS, c -> true));
         long more = BudgetCalculator.careMinutesLost(4665000, 20, 17270) - BudgetCalculator.careMinutesLost(4665000, 10, 17270);

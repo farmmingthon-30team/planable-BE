@@ -6,7 +6,6 @@ import kr.planable.api.common.ApiWarning;
 import kr.planable.api.common.ErrorCode;
 import kr.planable.api.meta.MetaService;
 import kr.planable.api.plan.PlanAdapter.Prepared;
-import kr.planable.api.plan.PlanAdapter.ResolvedBenefit;
 import kr.planable.api.plan.PlanDtos.NeedIn;
 import kr.planable.api.plan.PlanDtos.OptionOut;
 import kr.planable.api.plan.SimulateDtos.Month;
@@ -263,12 +262,16 @@ public class SimulateService {
         return List.copyOf(out);
     }
 
-    /** 입력의 지금 비율. 활동지원이 있으면 그 비율, 없으면 첫 바우처의 비율. 비어 있으면 null. */
+    /**
+     * 입력의 지금 비율. 활동지원이 있으면 그 비율, 없으면 첫 바우처의 비율. ratio 가 null(아직 안 정함)이면 null.
+     * (바우처를 먼저 고른 뒤 ratio 를 꺼낸다. ratio 로 map 한 뒤 findFirst 하면 null 원소에서 NPE 가 난다.)
+     */
     private static Integer currentRatio(Prepared p) {
         return p.benefits().stream()
                 .sorted((a, b) -> Boolean.compare(!PlanAdapter.ACTIVITY_SUPPORT.equals(a.type().getBenefitCode()),
                         !PlanAdapter.ACTIVITY_SUPPORT.equals(b.type().getBenefitCode())))
-                .map(ResolvedBenefit::input).map(PlanDtos.BenefitIn::ratio)
-                .findFirst().orElse(null);
+                .findFirst()
+                .map(b -> b.input().ratio())
+                .orElse(null);
     }
 }

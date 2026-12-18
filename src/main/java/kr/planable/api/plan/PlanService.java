@@ -90,6 +90,14 @@ public class PlanService {
     }
 
     public Result options(PlanInput input) {
+        return compute(input).result();
+    }
+
+    /** /plans/options 결과와 그 계산에 쓴 변환 값. /plans/detail 이 같은 안을 다시 찾을 때 쓴다. */
+    record Computed(Prepared prepared, Result result) {
+    }
+
+    Computed compute(PlanInput input) {
         Prepared p = adapter.prepare(input);
 
         // ratio 가 null 인 바우처가 있으면 10·15·20 중 고른 일을 다 채우는 가장 작은 비율을 찾는다.
@@ -104,7 +112,7 @@ public class PlanService {
             tries = asked.stream().filter(r -> careShortage(p, r) == 0).toList();
             if (tries.isEmpty()) {
                 int smallest = asked.get(0);
-                return careProtected(p, smallest, careShortage(p, smallest));
+                return new Computed(p, careProtected(p, smallest, careShortage(p, smallest)));
             }
         }
         long deadline = deadline();
@@ -122,7 +130,7 @@ public class PlanService {
         if (System.nanoTime() > deadline) {
             throw new ApiException(ErrorCode.ENGINE_TIMEOUT);
         }
-        return build(p, best);
+        return new Computed(p, build(p, best));
     }
 
     /** 엔진 호출 전체 제한 시간(app.engine.timeout)의 끝 시각. 여러 번 불러도 합쳐서 이 안이어야 한다. */
@@ -425,7 +433,7 @@ public class PlanService {
         return out;
     }
 
-    private static String matchingService(Prepared p, NeedIn n, Set<String> keys) {
+    static String matchingService(Prepared p, NeedIn n, Set<String> keys) {
         if (n.item() != null && !n.item().isBlank()) {
             return keys.contains(n.item().strip()) ? n.item().strip() : null;
         }
