@@ -1,0 +1,14 @@
+# 도메인은 .env 의 DOMAIN 에서 받는다(예: 공인IP.sslip.io).
+# 도메인 이름으로 적으면 Caddy 가 Let's Encrypt 인증서를 자동으로 받아 HTTPS 를 켠다.
+# 이를 위해 서버의 80·443 포트가 바깥에서 열려 있어야 한다.
+#
+# 로컬에서 HTTPS 없이 시험할 때는 .env 에 DOMAIN=http://localhost 처럼
+# 앞에 http:// 를 붙여 적으면 된다. 그러면 Caddy 는 인증서를 받지 않고 80 포트로만 응답한다.
+#   예) DOMAIN=http://localhost   →   curl http://localhost/api/health
+
+{$DOMAIN} {
+	encode gzip
+
+	# X-Origin-Secret 헤더는 그대로 넘긴다. 검사는 앱의 OriginSecretFilter 가 한다.
+	reverse_proxy api:8080
+}
