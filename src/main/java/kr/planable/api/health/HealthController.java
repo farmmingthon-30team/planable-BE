@@ -15,7 +15,7 @@ public class HealthController {
     private final String dataVersion;
 
     /** 키 값 자체는 보관하지 않고 있는지 여부만 남긴다. */
-    public HealthController(@Value("${app.openrouter-api-key:}") String openrouterApiKey,
+    public HealthController(@Value("${app.openai.api-key:}") String openrouterApiKey,
                             @Value("${app.data-version}") String dataVersion) {
         this.aiAvailable = openrouterApiKey != null && !openrouterApiKey.isBlank();
         this.dataVersion = dataVersion;

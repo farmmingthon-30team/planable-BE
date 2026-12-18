@@ -21,7 +21,12 @@ spring:
 app:
   data-version: ${APP_DATA_VERSION:2026-12-16}
   origin-secret: ${APP_ORIGIN_SECRET:}
-  openrouter-api-key: ${OPENROUTER_API_KEY:}
+  openai:
+    api-key: ${OPENAI_API_KEY:}
+    base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
+    model: ${OPENAI_MODEL:gpt-4o-mini}
+    timeout: 8s
+    max-output-tokens: 800
   engine:
     # 파이썬 엔진 내부 서비스 주소(compose 에서는 http://engine:8000)
     url: ${ENGINE_URL:http://localhost:8000}

@@ -39,9 +39,12 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
     private static final Pattern CAMEL = Pattern.compile("([a-z0-9])([A-Z])");
 
     private final String dataVersion;
+    private final LlmUsage llmUsage;
 
-    public GlobalExceptionHandler(@Value("${app.data-version}") String dataVersion) {
+    public GlobalExceptionHandler(@Value("${app.data-version}") String dataVersion,
+                                  LlmUsage llmUsage) {
         this.dataVersion = dataVersion;
+        this.llmUsage = llmUsage;
     }
 
     // ---- 응답 직전 meta 채우기 ----
@@ -59,7 +62,7 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
             long elapsed = request instanceof ServletServerHttpRequest servlet
                     ? ElapsedTimeFilter.elapsedMs(servlet.getServletRequest())
                     : 0L;
-            return api.withMeta(ApiMeta.of(dataVersion, elapsed));
+            return api.withMeta(ApiMeta.of(dataVersion, elapsed, llmUsage.used()));
         }
         return body;
     }
