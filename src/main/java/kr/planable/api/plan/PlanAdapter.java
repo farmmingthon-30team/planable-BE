@@ -88,7 +88,7 @@ public class PlanAdapter {
     }
 
     public record ProgramRow(String programId, String name, String level, String target, String howToApply,
-                             String why, String matchMethod, String source, String serviceCode) {
+                             String why, String matchMethod, String source, String serviceCode, String relation) {
     }
 
     public record Prepared(
@@ -113,10 +113,22 @@ public class PlanAdapter {
             int minimumCare,
             int travelLimit,
             int maxOutOfPocket,
-            Integer maximumWaitDays) {
+            Integer maximumWaitDays,
+            List<String> disabilityTypes) {
 
         boolean hasFlexibleRatio() {
             return benefits.stream().anyMatch(ResolvedBenefit::flexible);
+        }
+
+        /** 모든 바우처의 ratio 를 비운(엔진에 넘길 비율을 밖에서 정하는) 사본. /simulate/ratios 가 비율마다 다시 계산할 때 쓴다. */
+        Prepared withAllRatiosOpen() {
+            List<ResolvedBenefit> open = benefits.stream()
+                    .map(b -> new ResolvedBenefit(b.index(), new PlanDtos.BenefitIn(b.input().type(), b.input().tier(),
+                            b.input().planType(), b.input().incomeGrade(), null), b.type(), b.tier(), b.engineKind()))
+                    .toList();
+            return new Prepared(age, regionCode, pilot, open, careRate, careMinutes, goals, weights, needs, services,
+                    domainAxis, candidates, trimmed, excluded, axisPinned, fixed, unpriced, programs,
+                    minimumCare, travelLimit, maxOutOfPocket, maximumWaitDays, disabilityTypes);
         }
 
         Candidate candidate(String serviceCode) {
@@ -328,7 +340,7 @@ public class PlanAdapter {
         // ---- 먼저 알아볼 제도 (④ 는 엔진의 welfare.match() 가 남는 자리까지 붙인다) ----
         Set<String> programServices = new LinkedHashSet<>();
         candidates.forEach(c -> programServices.add(c.service().getServiceCode()));
-        List<ProgramRow> programs = programs(programServices, region.getSigunguCode(), age, disabilityTypes);
+        List<ProgramRow> programs = programs(programServices, region.getSigunguCode(), age, disabilityTypes, Set.of("first"));
 
         // ---- constraints ----
         Map<String, Object> cons = in.constraints() == null ? Map.of() : in.constraints();
@@ -340,7 +352,7 @@ public class PlanAdapter {
 
         return new Prepared(age, region.getSigunguCode(), region.isPilot(), benefits, careRate, careMinutes, goals, weights, needs,
                 services, axis, candidates, trimmed, excluded, axisPinned, fixed, unpriced, programs,
-                minimumCare, travelLimit, maxOutOfPocket, maximumWaitDays);
+                minimumCare, travelLimit, maxOutOfPocket, maximumWaitDays, List.copyOf(disabilityTypes));
     }
 
     /** flexibleRatio 는 ratio 가 null 인 바우처에 쓸 비율. */
@@ -411,25 +423,30 @@ public class PlanAdapter {
         return new Candidate(s, price, units, unitPrice * units, unitUpper * units, oneTime, effects);
     }
 
-    private List<ProgramRow> programs(Set<String> serviceCodes, String sigunguCode, int age, List<String> disabilityTypes) {
+    /**
+     * 품목에 걸린 제도 중 그 지역에서 받을 수 있는 것(지역이 없는 제도는 전국). 나이·장애 유형이 안 맞으면 뺀다.
+     * relations: program_service_links.relation 중 무엇을 볼지(first · check · cannot_combine).
+     */
+    List<ProgramRow> programs(Set<String> serviceCodes, String sigunguCode, int age, List<String> disabilityTypes,
+                              Set<String> relations) {
         if (serviceCodes.isEmpty()) {
             return List.of();
         }
         String sql = """
                 SELECT p.program_id, p.name, p.level, p.target, p.how_to_apply, p.target_disability_types,
                        p.age_min, p.age_max, COALESCE(s.title, p.source_id) AS source,
-                       l.service_code, l.match_method, l.why
+                       l.service_code, l.match_method, l.why, l.relation
                   FROM program_service_links l
                   JOIN other_programs p ON p.program_id = l.program_id
                   LEFT JOIN sources s ON s.source_id = p.source_id
-                 WHERE l.relation = 'first'
+                 WHERE l.relation IN (:rels)
                    AND l.service_code IN (:codes)
                    AND (NOT EXISTS (SELECT 1 FROM program_regions r WHERE r.program_id = p.program_id)
                         OR EXISTS (SELECT 1 FROM program_regions r WHERE r.program_id = p.program_id AND r.sigungu_code = :sg))
                  ORDER BY CASE l.match_method WHEN 'reviewed' THEN 0 ELSE 1 END, p.program_id, l.service_code
                 """;
         Map<String, ProgramRow> byId = new LinkedHashMap<>();
-        jdbc.query(sql, Map.of("codes", serviceCodes, "sg", sigunguCode), rs -> {
+        jdbc.query(sql, Map.of("codes", serviceCodes, "sg", sigunguCode, "rels", relations), rs -> {
             Integer min = (Integer) rs.getObject("age_min", Integer.class);
             Integer max = (Integer) rs.getObject("age_max", Integer.class);
             if ((min != null && age < min) || (max != null && age > max)) {
@@ -445,7 +462,7 @@ public class PlanAdapter {
             byId.putIfAbsent(rs.getString("program_id"), new ProgramRow(
                     rs.getString("program_id"), rs.getString("name"), rs.getString("level"), rs.getString("target"),
                     rs.getString("how_to_apply"), rs.getString("why"), rs.getString("match_method"),
-                    rs.getString("source"), rs.getString("service_code")));
+                    rs.getString("source"), rs.getString("service_code"), rs.getString("relation")));
         });
         return List.copyOf(byId.values());
     }

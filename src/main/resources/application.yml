@@ -29,6 +29,9 @@ app:
     timeout: 3s
     # engine.py MAX_PACKAGES 와 같아야 한다. 이보다 많이 보내면 엔진이 거절한다.
     max-packages: 14
+  detail:
+    # /plans/detail 에서 품목마다 내려줄 자원 카드 수. 나머지는 more_resources 로 수만 준다(청주만 370개).
+    resources-per-item: 5
 
 springdoc:
   swagger-ui:

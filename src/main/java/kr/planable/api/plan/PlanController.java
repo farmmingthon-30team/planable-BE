@@ -14,9 +14,18 @@ import org.springframework.web.bind.annotation.RestController;
 public class PlanController {
 
     private final PlanService planService;
+    private final DetailService detailService;
 
-    public PlanController(PlanService planService) {
+    public PlanController(PlanService planService, DetailService detailService) {
         this.planService = planService;
+        this.detailService = detailService;
+    }
+
+    /** 한 안의 자세한 내용. 저장된 안이 없으므로 같은 입력으로 다시 계산해 option_kind 안을 찾는다. */
+    @PostMapping("/detail")
+    public ApiResponse<DetailDtos.DetailResponse> detail(@Valid @RequestBody DetailDtos.DetailRequest request) {
+        DetailService.Result result = detailService.detail(request);
+        return ApiResponse.ok(result.data(), result.warnings());
     }
 
     /** 조건을 채우는 안이 없어도 200 에 data.status = "hold" 다(에러가 아니다). */
