@@ -35,6 +35,14 @@ public final class BudgetCalculator {
         return roundDiv(monthlyKrw * ratio * MINUTES_PER_HOUR, PERCENT * hourlyRateKrw);
     }
 
+    /** 바우처 전체를 시간으로 바꾼 분(엔진 Case.care_minutes). 시간당 단가가 없으면 0. */
+    public static long totalCareMinutes(long monthlyKrw, Integer hourlyRateKrw) {
+        if (hourlyRateKrw == null || hourlyRateKrw <= 0) {
+            return 0L;
+        }
+        return roundDiv(monthlyKrw * MINUTES_PER_HOUR, hourlyRateKrw);
+    }
+
     /** numerator ÷ denominator 를 정수로 반올림(0.5 는 올림). 유일한 반올림 함수. */
     public static long roundDiv(long numerator, long denominator) {
         return BigDecimal.valueOf(numerator)

@@ -20,3 +20,11 @@ build/
 
 # 로그
 *.log
+
+# Python
+.venv/
+__pycache__/
+
+# 엔진 2.1 증거 (심사 자료)
+!engine/baseline_tests.log
+!engine/timing_tests.log
