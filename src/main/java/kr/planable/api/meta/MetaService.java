@@ -33,13 +33,29 @@ public class MetaService {
 
     /** DB에 표가 없는 선택지. */
     public enum AgeGroup {
-        child("어린이 (6~11세)"),
-        teen("청소년 (12~17세)"),
-        youth("청년 (18~39세)"),
-        middle("중장년 (40~64세)");
+        child("어린이 (6~11세)", 6, 11),
+        teen("청소년 (12~17세)", 12, 17),
+        youth("청년 (18~39세)", 18, 39),
+        middle("중장년 (40~64세)", 40, 64);
 
         final String label;
-        AgeGroup(String label) { this.label = label; }
+        final int minAge;
+        final int maxAge;
+
+        AgeGroup(String label, int minAge, int maxAge) {
+            this.label = label;
+            this.minAge = minAge;
+            this.maxAge = maxAge;
+        }
+
+        /**
+         * 엔진 Case.age 에 넣는 대표 나이. 가정값이다: 구간의 가운데(내림)를 쓴다
+         * (child 8 · teen 14 · youth 28 · middle 52). 실제 나이를 받지 않으므로
+         * 나이 제한이 있는 품목은 구간 끝에서 판정이 달라질 수 있다.
+         */
+        public int representativeAge() {
+            return (minAge + maxAge) / 2;
+        }
     }
 
     public enum DisabilityType {

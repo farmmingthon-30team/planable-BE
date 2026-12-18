@@ -1,0 +1,4 @@
+# 서비스(app.py) 실행용. 엔진 자체 의존성은 requirements.txt(numpy)만이다.
+-r requirements.txt
+fastapi==0.165.1
+uvicorn==0.55.0

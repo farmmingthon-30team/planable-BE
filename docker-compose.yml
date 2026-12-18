@@ -1,5 +1,7 @@
-# Caddy(HTTPS) → api(Spring Boot :8080) → mysql(8.4)
-# 호스트로 열리는 포트는 caddy 의 80·443 뿐이다. api 와 mysql 은 compose 내부망에서만 닿는다.
+# Caddy(HTTPS) → api(Spring Boot :8080) ── mysql(8.4)
+#                         └── engine(FastAPI :8000)
+# 호스트로 열리는 포트는 caddy 의 80·443 뿐이다. api·mysql·engine 은 compose 내부망에서만 닿는다.
+# 메모리(서버 4GB): JVM -Xmx1g + MySQL 약 512M + 파이썬 엔진 약 300M.
 # 실행 전에 .env.example 을 .env 로 복사해 값을 채워라.
 
 services:
@@ -24,11 +26,27 @@ services:
       retries: 10
       start_period: 30s
 
+  engine:
+    build: ./engine
+    restart: unless-stopped
+    expose:
+      - "8000"
+    mem_limit: 384m
+    healthcheck:
+      # slim 이미지에 curl 이 없어 파이썬으로 확인한다.
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).status == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
   api:
     build: .
     restart: unless-stopped
     depends_on:
       mysql:
+        condition: service_healthy
+      engine:
         condition: service_healthy
     environment:
       SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:?SPRING_DATASOURCE_URL 을 .env 에 넣어 주세요}
@@ -39,6 +57,8 @@ services:
       APP_DATA_VERSION: ${APP_DATA_VERSION:-2026-12-16}
       # 비워 두면 Dockerfile 기본값과 같은 값을 쓴다(빈 문자열로 덮어쓰지 않도록).
       JAVA_OPTS: ${JAVA_OPTS:--Xms512m -Xmx1g}
+      # 엔진 내부 주소. compose 서비스 이름으로 닿는다.
+      ENGINE_URL: ${ENGINE_URL:-http://engine:8000}
     expose:
       - "8080"
 

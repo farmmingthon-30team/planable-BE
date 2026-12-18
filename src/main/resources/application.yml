@@ -22,6 +22,13 @@ app:
   data-version: ${APP_DATA_VERSION:2026-12-16}
   origin-secret: ${APP_ORIGIN_SECRET:}
   openrouter-api-key: ${OPENROUTER_API_KEY:}
+  engine:
+    # 파이썬 엔진 내부 서비스 주소(compose 에서는 http://engine:8000)
+    url: ${ENGINE_URL:http://localhost:8000}
+    # 엔진 호출 전체 제한 시간(명세: 3초). 비율을 찾느라 여러 번 불러도 합쳐서 이 안이어야 한다.
+    timeout: 3s
+    # engine.py MAX_PACKAGES 와 같아야 한다. 이보다 많이 보내면 엔진이 거절한다.
+    max-packages: 14
 
 springdoc:
   swagger-ui:
