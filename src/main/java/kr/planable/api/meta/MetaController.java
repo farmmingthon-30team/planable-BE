@@ -2,6 +2,7 @@ package kr.planable.api.meta;
 
 import kr.planable.api.common.ApiResponse;
 import kr.planable.api.meta.MetaResponses.BenefitTiersResponse;
+import kr.planable.api.meta.MetaResponses.GlossaryResponse;
 import kr.planable.api.meta.MetaResponses.OptionsResponse;
 import kr.planable.api.meta.MetaResponses.RegionsResponse;
 import kr.planable.api.meta.MetaResponses.ServicesResponse;
@@ -34,6 +35,11 @@ public class MetaController {
     @GetMapping("/benefit-tiers")
     public ApiResponse<BenefitTiersResponse> benefitTiers() {
         return ApiResponse.ok(metaService.benefitTiers());
+    }
+
+    @GetMapping("/glossary")
+    public ApiResponse<GlossaryResponse> glossary(@RequestParam(name = "q", required = false) String query) {
+        return ApiResponse.ok(metaService.glossary(query));
     }
 
     @GetMapping("/services")

@@ -58,6 +58,12 @@ public final class MetaResponses {
             String ratioChangeNote) {
     }
 
+    public record GlossaryItem(String term, String plainText, String signVideoUrl, String sourceId) {
+    }
+
+    public record GlossaryResponse(List<GlossaryItem> items, int total) {
+    }
+
     public record ServiceItem(String code, String label, String domain, String kind, String scope) {
     }
 

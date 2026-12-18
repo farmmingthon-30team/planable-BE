@@ -87,6 +87,7 @@ public class MetaService {
     public record Result<T>(T data, List<ApiWarning> warnings) {
     }
 
+    private final GlossaryTermRepository glossaryTerms;
     private final DomainRepository domainRepository;
     private final ServiceRepository serviceRepository;
     private final RegionRepository regionRepository;
@@ -101,8 +102,10 @@ public class MetaService {
                        BenefitTypeRepository benefitTypeRepository,
                        BenefitTierRepository benefitTierRepository,
                        NamedParameterJdbcTemplate jdbc,
+                       GlossaryTermRepository glossaryTerms,
                        @Value("${app.data-version}") String dataVersion) {
         this.jdbc = jdbc;
+        this.glossaryTerms = glossaryTerms;
         this.domainRepository = domainRepository;
         this.serviceRepository = serviceRepository;
         this.regionRepository = regionRepository;
@@ -179,6 +182,14 @@ public class MetaService {
 
         return new BenefitTiersResponse(benefits, defaultBudget, example != null,
                 example == null ? null : example.getCopayNote(), exampleSource, RATIO_CHANGE_NOTE);
+    }
+
+    public MetaResponses.GlossaryResponse glossary(String query) {
+        var terms = query == null || query.isBlank()
+                ? glossaryTerms.findAllByOrderByTermAsc()
+                : glossaryTerms.findByTermContainingOrderByTermAsc(query.strip());
+        var items = terms.stream().map(GlossaryTermEntity::toItem).toList();
+        return new MetaResponses.GlossaryResponse(items, items.size());
     }
 
     public ServicesResponse services() {

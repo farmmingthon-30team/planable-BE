@@ -57,6 +57,9 @@ public class DetailService {
     public record Result(DetailResponse data, List<kr.planable.api.common.ApiWarning> warnings) {
     }
 
+    public record Selection(Result detail, OptionOut option) {
+    }
+
     private final PlanService plans;
     private final PlanAdapter adapter;
     private final RegionRepository regionRepository;
@@ -76,6 +79,10 @@ public class DetailService {
     }
 
     public Result detail(DetailRequest req) {
+        return select(req).detail();
+    }
+
+    public Selection select(DetailRequest req) {
         String kind = req.optionKind() == null || req.optionKind().isBlank() ? DEFAULT_KIND : req.optionKind().strip();
         if (!PlanService.KIND_BY_ENGINE_LABEL.containsValue(kind)) {
             throw new ApiException(ErrorCode.NOT_FOUND, ErrorCode.NOT_FOUND.defaultMessage(), "option_kind");
@@ -115,8 +122,9 @@ public class DetailService {
         }
 
         // 금액은 /plans/options 의 같은 안 값을 그대로 쓴다(BudgetCalculator 로 이미 계산된 값). 새로 더하지 않는다.
-        return new Result(new DetailResponse(kind, option.ratio(), option.budgetKrw(), option.monthlyCostKrw(),
-                option.oneTimeCostKrw(), option.remainingKrw(), items, first, local), computed.result().warnings());
+        var data = new DetailResponse(kind, option.ratio(), option.budgetKrw(), option.monthlyCostKrw(),
+                option.oneTimeCostKrw(), option.remainingKrw(), items, first, local);
+        return new Selection(new Result(data, computed.result().warnings()), option);
     }
 
     // ---- 품목 ----

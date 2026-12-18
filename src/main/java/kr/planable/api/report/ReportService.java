@@ -10,7 +10,6 @@ import kr.planable.api.plan.DetailDtos.DetailRequest;
 import kr.planable.api.plan.DetailDtos.Source;
 import kr.planable.api.plan.DetailService;
 import kr.planable.api.plan.PlanAdapter;
-import kr.planable.api.plan.PlanDtos.BenefitIn;
 import kr.planable.api.plan.PlanDtos.PlanInput;
 import kr.planable.api.plan.PlanService;
 import kr.planable.api.plan.SimulateDtos.SimulateRequest;
@@ -377,19 +376,7 @@ public class ReportService {
             int ratio
     ) {
 
-        var benefits = new ArrayList<BenefitIn>();
-
-        for (var b : input.benefits()) {
-
-            benefits.add(new BenefitIn(
-                    b.type(),
-                    b.tier(),
-                    b.planType(),
-                    b.incomeGrade(),
-                    ratio,
-                    b.familyCaregiver()
-            ));
-        }
+        var benefits = input.benefits().stream().map(benefit -> benefit.withRatio(ratio)).toList();
 
         return new PlanInput(
                 input.profile(),
