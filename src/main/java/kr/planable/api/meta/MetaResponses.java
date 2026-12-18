@@ -35,6 +35,8 @@ public final class MetaResponses {
             String label,
             String unitName,
             Integer unitPriceKrw,
+            String unitPriceStatus,
+            String unitPriceNote,
             int maxRatio,
             List<Integer> allowedRatios,
             List<TierItem> tiers) {

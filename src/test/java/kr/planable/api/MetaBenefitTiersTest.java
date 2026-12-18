@@ -29,6 +29,12 @@ class MetaBenefitTiersTest {
                 .andExpect(jsonPath("$.data.benefits[0].tiers[0].tier_key").value("1"))
                 .andExpect(jsonPath("$.data.benefits[0].tiers[14].tier_key").value("15"))
                 .andExpect(jsonPath("$.data.benefits[0].tiers[*].tier_key", not(hasItem("default"))))
+                .andExpect(jsonPath("$.data.benefits[0].unit_price_status").value("confirmed"))
+                .andExpect(jsonPath("$.data.benefits[?(@.type == 'day_activity')].unit_price_status", contains("estimated")))
+                .andExpect(jsonPath("$.data.benefits[?(@.type == 'after_school')].unit_price_status", contains("estimated")))
+                .andExpect(jsonPath("$.data.benefits[?(@.type == 'day_activity')].unit_price_krw", contains(17270)))
+                .andExpect(jsonPath("$.data.benefits[?(@.type == 'after_school')].unit_price_krw", contains(17270)))
+                .andExpect(jsonPath("$.data.benefits[?(@.type == 'dev_rehab')].unit_price_status", contains("unknown")))
                 .andExpect(jsonPath("$.data.default_monthly_budget_krw").value(420000))
                 .andExpect(jsonPath("$.data.ratio_change_note").value("옮길 비율은 1년에 한 번만 바꿀 수 있어요"));
     }

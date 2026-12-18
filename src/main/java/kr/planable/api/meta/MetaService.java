@@ -146,6 +146,7 @@ public class MetaService {
                                     t.getMonthlyKrw(), t.getStatus(), t.getCopayNote()))
                             .toList();
                     return new BenefitItem(b.getBenefitCode(), b.getLabel(), b.getUnitName(), b.getUnitPriceKrw(),
+                            b.getUnitPriceStatus(), b.getUnitPriceNote(),
                             b.getMaxRatio(), ALLOWED_RATIOS, tierItems);
                 })
                 .toList();

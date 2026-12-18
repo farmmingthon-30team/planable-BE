@@ -25,6 +25,14 @@ public class BenefitTypeEntity {
     @Column(name = "unit_price_krw")
     private Integer unitPriceKrw;
 
+    /** confirmed / estimated / unknown. 단가가 고시값인지 가정값인지. */
+    @Column(name = "unit_price_status", nullable = false, length = 10)
+    private String unitPriceStatus;
+
+    /** 단가 근거 또는 가정 설명. */
+    @Column(name = "unit_price_note", length = 200)
+    private String unitPriceNote;
+
     @Column(name = "source_id", length = 40)
     private String sourceId;
 
@@ -36,5 +44,7 @@ public class BenefitTypeEntity {
     public Byte getMaxRatio() { return maxRatio; }
     public String getUnitName() { return unitName; }
     public Integer getUnitPriceKrw() { return unitPriceKrw; }
+    public String getUnitPriceStatus() { return unitPriceStatus; }
+    public String getUnitPriceNote() { return unitPriceNote; }
     public String getSourceId() { return sourceId; }
 }
