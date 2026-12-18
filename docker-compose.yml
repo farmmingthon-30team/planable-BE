@@ -1,0 +1,64 @@
+# Caddy(HTTPS) → api(Spring Boot :8080) → mysql(8.4)
+# 호스트로 열리는 포트는 caddy 의 80·443 뿐이다. api 와 mysql 은 compose 내부망에서만 닿는다.
+# 실행 전에 .env.example 을 .env 로 복사해 값을 채워라.
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD 를 .env 에 넣어 주세요}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?MYSQL_DATABASE 를 .env 에 넣어 주세요}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    expose:
+      - "3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      # -h 127.0.0.1(TCP): 초기화 중 임시 서버는 네트워크를 끄고 뜨므로, 진짜 서버가 뜬 뒤에만 healthy 가 된다.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:?SPRING_DATASOURCE_URL 을 .env 에 넣어 주세요}
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:?SPRING_DATASOURCE_USERNAME 을 .env 에 넣어 주세요}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?SPRING_DATASOURCE_PASSWORD 를 .env 에 넣어 주세요}
+      APP_ORIGIN_SECRET: ${APP_ORIGIN_SECRET:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      APP_DATA_VERSION: ${APP_DATA_VERSION:-2026-12-16}
+      # 비워 두면 Dockerfile 기본값과 같은 값을 쓴다(빈 문자열로 덮어쓰지 않도록).
+      JAVA_OPTS: ${JAVA_OPTS:--Xms512m -Xmx1g}
+    expose:
+      - "8080"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN 을 .env 에 넣어 주세요 - 공인IP.sslip.io 형태}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  mysql_data:
+  caddy_data:
+  caddy_config:

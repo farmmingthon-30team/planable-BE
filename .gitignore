@@ -1,6 +1,7 @@
 # 비밀값
 .env
 .env.*
+!.env.example
 *.key
 api키/
 
