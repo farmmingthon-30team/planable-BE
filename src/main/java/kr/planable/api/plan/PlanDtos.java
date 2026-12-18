@@ -49,6 +49,10 @@ public final class PlanDtos {
     public record BenefitIn(@NotBlank String type, String tier, String planType, String incomeGrade, Integer ratio,
                             Boolean familyCaregiver) {
 
+        public BenefitIn withRatio(int newRatio) {
+            return new BenefitIn(type, tier, planType, incomeGrade, newRatio, familyCaregiver);
+        }
+
         String tierKey() {
             if (tier != null && !tier.isBlank()) {
                 return tier.strip();

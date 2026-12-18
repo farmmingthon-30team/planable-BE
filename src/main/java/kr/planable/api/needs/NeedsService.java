@@ -3,6 +3,7 @@ package kr.planable.api.needs;
 import kr.planable.api.common.ApiException;
 import kr.planable.api.common.ApiWarning;
 import kr.planable.api.common.ErrorCode;
+import kr.planable.api.eligibility.EligibilityService;
 import kr.planable.api.llm.LlmClient;
 import kr.planable.api.meta.DomainEntity;
 import kr.planable.api.meta.DomainRepository;
@@ -33,11 +34,6 @@ public class NeedsService {
 
     private static final int MAX_LENGTH = 500;
 
-    private static final List<String> REVIEW_WORDS = List.of(
-            "주류", "담배", "복권",
-            "세금", "공과금", "저축", "부채상환"
-    );
-
     private static final Pattern CONTEXT = Pattern.compile(
             "필요 없|필요없|원하지 않|하고 싶지 않|"
                     + "안 해도|안 하고|싫어|말고|"
@@ -49,6 +45,7 @@ public class NeedsService {
     private final ServiceRepository services;
     private final DomainRepository domains;
     private final PiiMasker piiMasker;
+    private final EligibilityService eligibility;
     private final LlmClient llmClient;
     private final JsonMapper jsonMapper;
     private final Duration timeout;
@@ -58,6 +55,7 @@ public class NeedsService {
             ServiceRepository services,
             DomainRepository domains,
             PiiMasker piiMasker,
+            EligibilityService eligibility,
             LlmClient llmClient,
             JsonMapper jsonMapper,
             @Value("${app.openai.timeout}") Duration timeout
@@ -66,6 +64,7 @@ public class NeedsService {
         this.services = services;
         this.domains = domains;
         this.piiMasker = piiMasker;
+        this.eligibility = eligibility;
         this.llmClient = llmClient;
         this.jsonMapper = jsonMapper;
         this.timeout = timeout;
@@ -116,7 +115,7 @@ public class NeedsService {
             ));
         }
 
-        var forbidden = findReviewWords(cleaned);
+        var forbidden = eligibility.reviewMentions(cleaned);
 
         var serviceMap = new HashMap<String, ServiceEntity>();
         var domainMap = new HashMap<String, DomainEntity>();
@@ -457,19 +456,5 @@ public class NeedsService {
         } catch (RuntimeException e) {
             return Optional.empty();
         }
-    }
-
-    private List<String> findReviewWords(String text) {
-
-        var found = new ArrayList<String>();
-
-        for (String word : REVIEW_WORDS) {
-
-            if (text.contains(word)) {
-                found.add(word);
-            }
-        }
-
-        return List.copyOf(found);
     }
 }

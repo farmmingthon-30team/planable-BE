@@ -1,0 +1,36 @@
+-- 쉬운 설명은 Plan-Able 팀이 작성했다. 영상이 있는 용어는 영상 출처를 표시한다.
+INSERT INTO sources (source_id, title, provider_org, url, load_method, collected_at) VALUES
+ ('national_sign_2026', '국립국어원 한국수어사전', '국립국어원', 'https://sldict.korean.go.kr/', 'batch', '2026-12-16'),
+ ('team_glossary_v1', 'Plan-Able 쉬운 용어 설명', 'Plan-Able', NULL, 'batch', '2026-12-19');
+
+INSERT INTO glossary_terms (term, plain_text, sign_video_url, source_id) VALUES
+ ('재활', '몸과 마음의 기능을 회복하거나 일상생활을 더 편하게 하기 위해 받는 도움입니다.', 'https://sldict.korean.go.kr/multimedia/multimedia_files/convert/20200825/735719/MOV000259212_320X240.mp4', 'national_sign_2026'),
+ ('수영', '물속에서 몸을 움직이며 하는 운동입니다.', 'https://sldict.korean.go.kr/multimedia/multimedia_files/convert/20191011/626582/MOV000253420_320X240.mp4', 'national_sign_2026'),
+ ('교통', '버스나 자동차 등을 이용해 다른 곳으로 이동하는 것입니다.', 'https://sldict.korean.go.kr/multimedia/multimedia_files/convert/20160325/249651/MOV000262374_320X240.mp4', 'national_sign_2026'),
+ ('보건소', '지역 주민의 건강을 위해 검사와 상담 등을 제공하는 공공기관입니다.', 'https://sldict.korean.go.kr/multimedia/multimedia_files/convert/20201211/785129/MOV000356984_320X240.mp4', 'national_sign_2026'),
+ ('예산', '일정한 기간 동안 사용할 수 있도록 정해 놓은 돈입니다.', 'https://sldict.korean.go.kr/multimedia/multimedia_files/convert/20200820/732511/MOV000256189_320X240.mp4', 'national_sign_2026'),
+ ('보청기', '소리를 더 잘 들을 수 있도록 도와주는 기기입니다.', 'https://sldict.korean.go.kr/multimedia/multimedia_files/convert/20200824/734987/MOV000253895_320X240.mp4', 'national_sign_2026'),
+ ('장애인', '신체적·정신적 특성과 주변 환경으로 인해 일상생활이나 사회생활에서 어려움을 겪는 사람입니다.', 'https://sldict.korean.go.kr/multimedia/multimedia_files/convert/20200821/733491/MOV000237803_320X240.mp4', 'national_sign_2026'),
+ ('도서관', '책을 읽거나 빌리고 여러 자료를 이용할 수 있는 곳입니다.', 'https://sldict.korean.go.kr/multimedia/multimedia_files/convert/20191011/626509/MOV000252309_320X240.mp4', 'national_sign_2026'),
+ ('개인예산', '나에게 필요한 도움을 계획해서 이용할 수 있도록 정한 예산입니다.', NULL, 'team_glossary_v1'),
+ ('개인예산제', '이용자가 필요한 지원을 직접 선택하고 계획하는 제도입니다.', NULL, 'team_glossary_v1'),
+ ('바우처', '정해진 서비스를 이용할 수 있도록 지원받는 이용권입니다.', NULL, 'team_glossary_v1'),
+ ('급여', '복지제도를 통해 지원받는 서비스나 금액입니다.', NULL, 'team_glossary_v1'),
+ ('월 한도액', '한 달 동안 이용할 수 있는 최대 금액입니다.', NULL, 'team_glossary_v1'),
+ ('전환', '기존에 받던 지원의 일부를 개인예산으로 옮기는 것입니다.', NULL, 'team_glossary_v1'),
+ ('전환율', '기존 지원 중 개인예산으로 옮기는 비율입니다.', NULL, 'team_glossary_v1'),
+ ('활동지원', '일상생활에서 혼자 하기 어려운 일을 도와주는 서비스입니다.', NULL, 'team_glossary_v1'),
+ ('돌봄 시간', '다른 사람에게 일상생활에 필요한 도움을 받는 시간입니다.', NULL, 'team_glossary_v1'),
+ ('필수 돌봄', '생활을 유지하기 위해 꼭 필요한 도움입니다.', NULL, 'team_glossary_v1'),
+ ('주간활동', '낮 시간에 여러 활동에 참여할 수 있도록 지원하는 서비스입니다.', NULL, 'team_glossary_v1'),
+ ('방과후활동', '학교 수업이 끝난 뒤 여러 활동에 참여하도록 돕는 서비스입니다.', NULL, 'team_glossary_v1'),
+ ('발달재활', '의사소통이나 움직임 등 발달에 필요한 도움을 제공하는 서비스입니다.', NULL, 'team_glossary_v1'),
+ ('이용계획서', '어떤 도움을 어디에서 얼마만큼 이용할지 적은 문서입니다.', NULL, 'team_glossary_v1'),
+ ('이월', '사용하지 않은 금액을 다음 달로 넘기는 것입니다.', NULL, 'team_glossary_v1'),
+ ('소멸', '남은 금액을 더 이상 사용할 수 없게 되는 것입니다.', NULL, 'team_glossary_v1'),
+ ('본인부담금', '서비스를 이용할 때 내가 직접 내야 하는 돈입니다.', NULL, 'team_glossary_v1'),
+ ('제공기관', '필요한 서비스를 제공하는 기관입니다.', NULL, 'team_glossary_v1'),
+ ('보조기기', '이동이나 의사소통 등 일상생활을 도와주는 기기입니다.', NULL, 'team_glossary_v1'),
+ ('시범사업', '제도를 넓게 시행하기 전에 일부 지역이나 대상에게 먼저 운영하는 사업입니다.', NULL, 'team_glossary_v1'),
+ ('추정금액', '실제 가격이 확정되지 않아 예상한 금액입니다.', NULL, 'team_glossary_v1'),
+ ('지원위원회', '이용계획의 내용과 필요한 지원 등을 검토하는 위원회입니다.', NULL, 'team_glossary_v1');

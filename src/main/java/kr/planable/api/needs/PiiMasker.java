@@ -4,6 +4,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 @Component
@@ -17,6 +18,11 @@ public class PiiMasker {
             List<String> removedKinds
     ) {
     }
+
+    private static final Pattern DATE = Pattern.compile(
+                    "(?<!\\d)(19|20)\\d{2}\\s*[.년/-]\\s*"
+                            + "\\d{1,2}\\s*[.월/-]\\s*\\d{1,2}(?!\\d)(?:\\s*일)?"
+            );
 
     private static final List<Rule> RULES = List.of(
 
@@ -41,10 +47,7 @@ public class PiiMasker {
             )),
 
             // 생년월일
-            new Rule("생년월일", Pattern.compile(
-                    "(?<!\\d)(19|20)\\d{2}\\s*[.년/-]\\s*"
-                            + "\\d{1,2}\\s*[.월/-]\\s*\\d{1,2}(?!\\d)(?:\\s*일)?"
-            )),
+            new Rule("생년월일", DATE),
 
             // 상세주소
             new Rule("주소", Pattern.compile(
@@ -62,25 +65,40 @@ public class PiiMasker {
             ))
     );
 
-    public MaskResult mask(String text) {
+    private static final Pattern NOTICE_DATE_CONTEXT = Pattern.compile(
+            "(?:신청\\s*기간|신청\\s*시작일|접수\\s*마감일|신청\\s*마감일|시행일|제출\\s*기한|이용\\s*기간|정산\\s*기한)"
+                    + "(?:은|는|이|가)?\\s*[:：]?\\s*(?:(?:19|20)\\d{2}\\s*[.년/-]\\s*"
+                    + "\\d{1,2}\\s*[.월/-]\\s*\\d{1,2}\\s*(?:일)?\\s*(?:부터|~|～)\\s*)?$");
 
+    public MaskResult mask(String text) {
+        return mask(text, false);
+    }
+
+    public MaskResult maskNotice(String text) {
+        return mask(text, true);
+    }
+
+    private MaskResult mask(String text, boolean preserveNoticeDates) {
         if (text == null || text.isBlank()) {
             return new MaskResult("", List.of());
         }
 
         String cleaned = text;
         var removed = new LinkedHashSet<String>();
-
         for (var rule : RULES) {
-
             var matcher = rule.pattern().matcher(cleaned);
-
-            if (matcher.find()) {
-                cleaned = matcher.replaceAll("[" + rule.kind() + "]");
+            var result = new StringBuilder();
+            while (matcher.find()) {
+                if (preserveNoticeDates && DATE.matcher(matcher.group()).matches()
+                        && NOTICE_DATE_CONTEXT.matcher(cleaned.substring(0, matcher.start())).find()) {
+                    continue;
+                }
+                matcher.appendReplacement(result, Matcher.quoteReplacement("[" + rule.kind() + "]"));
                 removed.add(rule.kind());
             }
+            matcher.appendTail(result);
+            cleaned = result.toString();
         }
-
         return new MaskResult(cleaned, List.copyOf(removed));
     }
 }
