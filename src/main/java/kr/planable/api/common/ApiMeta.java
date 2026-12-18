@@ -11,6 +11,10 @@ public record ApiMeta(
     public static final String ENGINE_VERSION = "2.1.0";
 
     public static ApiMeta of(String dataVersion, long elapsedMs) {
-        return new ApiMeta(ENGINE_VERSION, dataVersion, null, false, elapsedMs);
+        return of(dataVersion, elapsedMs, false);
+    }
+
+    public static ApiMeta of(String dataVersion, long elapsedMs, boolean llmUsed) {
+        return new ApiMeta(ENGINE_VERSION, dataVersion, null, llmUsed, elapsedMs);
     }
 }
