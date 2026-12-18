@@ -1,0 +1,21 @@
+# 비밀값
+.env
+.env.*
+*.key
+api키/
+
+# Gradle / 빌드
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+
+# 로그
+*.log
